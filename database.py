@@ -236,7 +236,7 @@ def cleanup_old_metrics(keep_per_server: int = 500) -> int:
         ids = [row["id"] for row in rows]
         placeholders = ",".join("?" * len(ids))
         
-        cursor = conn.execute(
+        cursor = connection.execute(
             f"DELETE FROM metrics WHERE id IN ({placeholders})", ids
         )
 
