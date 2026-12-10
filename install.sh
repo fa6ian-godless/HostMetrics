@@ -275,17 +275,15 @@ create_service_user() {
 copy_project_files() {
     info "Copying project files..."
 
-    # Не удаляем существующий каталог:
-    # это позволяет сохранить metrics.db при повторной установке.
+    # Сохраняем существующие данные, включая metrics.db.
+    install -d -m 0755 "$APP_DIR" "$SRC_DIR"
 
+    # Копируем исходный код проекта.
     cp -a "$SOURCE_DIR/src/." "$SRC_DIR/"
-
-    install -d -m 0755 "$APP_DIR/systemd"
-
-    cp -a "$SOURCE_DIR/systemd/." "$APP_DIR/systemd/"
 
     success "Project files copied."
 }
+
 
 # ---------------- VIRTUAL ENVIRONMENT ----------------
 
