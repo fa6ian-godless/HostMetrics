@@ -24,15 +24,16 @@ def load_config():
         raise RuntimeError(f"Config file not found: {CONFIG}") from exception
     
     required = ("server_name", "api_url", "api_token")
-    missing = [key for key in required if config.get(key)]
+    missing = [key for key in required if not config.get(key)]
 
     if missing:
         raise RuntimeError("Missing config keys: " + ", ".join(missing))
     
     config.setdefault("interval_seconds", 15)
 
-    if not isinstance(config(["interval_seconds"], int) or
-                        config["interval_seconds"] < 5):
+    interval = config["interval_seconds"]
+
+    if isinstance(interval, bool) or not interval(interval, int) or interval < 5:
         raise RuntimeError("interval_seconds must be an intefer >= 5")
     
     return config
@@ -77,7 +78,7 @@ def format_uptime(seconds):
     if days: parts.append(f"{days}d")
     if hours or days: parts.append(f"{hours}h")
 
-    parts.extend(f"{minutes}m", f"{seconds}s")
+    parts.extend([f"{minutes}m", f"{seconds}s"])
 
     return " ".join(parts)
 
@@ -86,12 +87,12 @@ def collect_data(server_name) :
 
     load_average = getattr(os, "getloadavg", None)
     loads = load_average() if load_average else (0.0, 0.0, 0.0)
-    network_before = psutil.net_io_counters
+    network_before = psutil.net_io_counters()
     started = time.monotonic()
 
     time.sleep(1)
 
-    network_after = psutil.net_io_counters
+    network_after = psutil.net_io_counters()
     elapsed = max(time.monotonic() - started, 0.001)
     sent_rate = max(0, network_after.bytes_sent - 
                     network_before.bytes_sent) / elapsed
@@ -103,7 +104,7 @@ def collect_data(server_name) :
         "cpu" : {
             "percent" : f"{psutil.cpu_percent(interval = 1):.0f}",
             "cores" : psutil.cpu_count(logical = False),
-            "frequency" : f"{(psutil.cpu_freq().current / 1000):.2f} Ghz" if cpu_frequency else "N/A",
+            "frequency" : f"{(psutil.cpu_freq().current / 1000):.2f} Ghz",
             "average_load" : ", ".join(f"{value:.2f}" for value in loads)
         },
         "memory" : {
@@ -152,7 +153,7 @@ def main():
             payload = collect_data(config["server_name"])
             response = requests.post(config["api_url"],
                                         json = payload,
-                                        headers = 10,
+                                        headers = headers,
                                         timeout = 10)
             
             response.raise_for_status()
