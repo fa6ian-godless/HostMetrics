@@ -1,14 +1,17 @@
+import os
 import sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 from typing import Optional, List, Dict, Any
 
 
-DB_PATH = Path(__file__).resolve().parent / "metrics.db"
+DB_PATH = Path(os.environ.get("HOSTMETRICS_DB_PATH", "/var/lib/hostmetrics/metrics.db"))
 
 
 @contextmanager
 def get_database():
+
+    DB_PATH.parent.mkdir(parents = True, exist_ok = True)
     
     connection = sqlite3.connect(DB_PATH, timeout = 10)
     

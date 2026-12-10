@@ -1,3 +1,5 @@
+import hmac
+import os
 from pathlib import Path
 from typing import Any, Dict
 
@@ -10,6 +12,9 @@ import database
 
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+API_TOKEN = os.environ.get("HOSTMETRICS_API_TOKEN", "")
+HOST = os.environ.get("HOSTMETRICS_PORT", "127.0.0.1")
+PORT = int(os.environ.get("HOSTMETRICS_PORT", "8000"))
 
 app = FastAPI()
 
@@ -19,48 +24,42 @@ app.mount("/static", StaticFiles(directory = STATIC_DIR), name = "static")
 @app.post("/metrics")
 async def receive_metrics(request: Request) -> Dict[str, Any]:
 
-    try:
+    supplied_token = request.headers.get("X-API-Key")
+
+    if not API_TOKEN or not hmac.compare_digest(supplied_token, API_TOKEN):
+        raise HTTPException(status_code = 401, detail = "Invalid API token")
     
+    try:
+
         data = await request.json()
     
     except Exception:
         raise HTTPException(status_code = 400, detail = "Invalid JSON")
-
     
     server_name = (data.get("server_name") or "").strip()
-    
+
     if not server_name:
         raise HTTPException(status_code = 400, detail = "Missing server_name")
+    
+    for key in ("cpu", "memory", "swap", "storage", "network", "uptime"):
 
-    
-    required_keys = ("cpu", "memory", "swap", "storage", "network", "uptime")
-    
-    for key in required_keys:
-        
         if key not in data:
-            
-            raise HTTPException(
-                status_code = 400,
-                detail = f"Missing required field: {key}"
-            )
-
-
+            raise HTTPException(status_code = 400,
+                                detail = f"Missing field: {key}")
+    
     try:
+
         server_id = database.get_or_create_server(server_name)
-        
         database.insert_metrics(server_id, data)
     
-
-    except Exception as exception:
-        raise HTTPException(status_code = 500, detail = f"Database error: {exception}")
-
+    except Exception:
+        raise HTTPException(status_code = 500, detail = "Database error")
     
     return {"status": "ok", "server_id": server_id}
 
 
 @app.get("/servers")
 async def list_servers() -> list:
-    
     return database.list_servers()
 
 
@@ -70,7 +69,8 @@ async def server_metrics(server_id: int) -> Dict[str, Any]:
     metrics = database.get_latest_metrics(server_id)
     
     if not metrics:
-        raise HTTPException(status_code = 404, detail = "No metrics for this server yet")
+        raise HTTPException(status_code = 404,
+                            detail = "No metrics for this server yet")
     
     return metrics
 
@@ -90,18 +90,8 @@ async def cleanup_metrics(keep: int = 500) -> Dict[str, Any]:
 
 @app.get("/")
 async def root():
-
-    index_path = STATIC_DIR / "index.html"
-    
-    return FileResponse(index_path)
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 if __name__ == "__main__":
-    
-    print("Starting HostMetrics...")
-    
-    uvicorn.run(
-        "main:app",
-        host = "0.0.0.0",
-        port = 8000
-    )
+    uvicorn.run("main:app", host = HOST, port = PORT)
