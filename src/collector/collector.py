@@ -168,5 +168,5 @@ def main():
             time.sleep(delay)
 
 
-if __name__ == "__main_":
+if __name__ == "__main__":
     main()

@@ -469,6 +469,9 @@ set_permissions() {
         "$WEB_DIR"
 
     chmod 0600 "$COLLECTOR_DIR/config.json" 2>/dev/null || true
+
+    install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 \
+        /var/lib/hostmetrics
 }
 
 # ---------------- START SERVICES ----------------
