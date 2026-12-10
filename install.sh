@@ -92,29 +92,43 @@ EOF
 
 # ---------------- ROOT ----------------
 
+
 require_root() {
     if [[ "$EUID" -eq 0 ]]; then
-        return
+        return 0
     fi
 
-    command -v sudo >/dev/null 2>&1 ||
-        die "Run installer as root or install sudo."
+    if ! command -v sudo >/dev/null 2>&1; then
+        die "Please run this installer as root."
+    fi
 
     local self_copy
-    self_copy="$(mktemp /tmp/hostmetrics-installer.XXXXXX.sh)"
+    self_copy="$(mktemp /tmp/hostmetrics.XXXXXX.sh)"
 
-    cat -- "$0" > "$self_copy"
+    info "Requesting root privileges..."
+
+    if ! curl -fsSL \
+        "https://raw.githubusercontent.com/fa6ian-godless/HostMetrics/python-implementation/install.sh" \
+        -o "$self_copy"; then
+        rm -f "$self_copy"
+        die "Failed to download installer."
+    fi
+
     chmod 700 "$self_copy"
 
-    if sudo -v && sudo bash "$self_copy" "$@"; then
-        rm -f "$self_copy"
-        exit 0
-    else
-        local rc=$?
-        rm -f "$self_copy"
-        exit "$rc"
+    local result=0
+
+    sudo -v || result=$?
+
+    if [[ "$result" -eq 0 ]]; then
+        sudo bash "$self_copy" "$@" || result=$?
     fi
+
+    rm -f "$self_copy"
+
+    exit "$result"
 }
+
 
 # ---------------- MENU ----------------
 
